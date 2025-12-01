@@ -1,0 +1,185 @@
+一.检查是否有NVIDIA显卡
+1，win+R
+2，输入dxdiag,显示，无NVIDIA,用CPU版本的
+二.下载anaconda
+1，anaconda.com.download (最底下）#官网
+2，Accept all 
+3,Download Miniconda Installer
+4,windows Download
+5,打开文件，把C改成D,just me
+三.验证下载成功
+1，Anaconda Prompt
+2,输入conda --version #版本信息
+四.搭建环境
+环境1
+conda create -n my python310 python=3.10 #规划，有这个意图
+conda activate my python310 #激活
+conda deactivate #失效
+conda install jupyter #jupyter notebook
+conda install python=3.10 #python 按照规划，正式施行
+环境2(安装pytorch机器学习库）#后面没安装python意味着它默认安装了或在依赖中安装了
+conda create -n yolov5 python=3.10
+conda activate yolov5
+conda install pytorch torchvision torchaudio cpuonly -c pytorch
+补充：#检查并删除旧环境（不能在当前环境中删除此环境）
+conda env list
+conda env remove -n yolov5
+conda clean --all #清理缓存
+五.下载yolov5源码
+1,浏览器:https://github.com/ultralytics/yolov5
+2,code
+3,Download ZIP(右击，解压到当前文件夹）
+六.安装yolov5依赖
+1，进入yolov5目录 d: ,cd +yolov5路径
+2，pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+七.运行yolov5样例
+python detect.py --source data/images#也可用绝对路径，经典领带 --weights yolov5s.pt
+补充:若要训练150car内文件（运行小车数据集）
+1，先将文件放入yolov5目录下
+2，解压
+3.将解压后的路径替换即可
+七.LabelImg #给习题集写上标准答案
+前提:在user中创建my_labelimg_images文件夹，选择图片十张放入，随后配置文件：在图片文件夹里创建文本文档 classes.txt并写上类别名称
+1,conda create -n labelImg python=3.8#否则易闪退
+2,conda activate labelImg
+3,pip install labelImg pyqt5 lxml -i https://mirrors.aliyun.com/pypi/simple/
+4,输入labelImg
+5,open Dir #选择存放图片的文件夹
+6,change save Dir #选择同一文件
+7,在左侧点击VOC切换格式，选择YOLO格式
+8,w键，鼠标变十字
+9,矩形框框住目标物体 #边界框:告诉AI物体在这里 
+10,输入类别名称 #标签:告诉AI这个物体的名字
+11,save保存，d键下一张
+补充:其中labelImg完之后，出现一连串数字：0 #表示类别  0.511250 #边界框中心x坐标 0.451417 #边界框中心y坐标  0.970000 #边界框宽度 0.890688 #边界框高度
+八.整理数据集
+1,在yolov5-master里创建文件夹mouse-datase
+格式为:在mouse-dataset下分别创建images 和 labels,分别包含train 和 val #images 里的存放图片,labels中的存放标注,train与train,val与val 之间图片与标签一一对应
+2,配置文件 #配置与代码分离，有利于参数集中管理和快速实验切换
+创建 data/mouse.yaml文件（记事本打开)
+path: ./mouse_dataset #此为相对路径，指在此目录下的mouse_dataset路径，也可填写绝对路径
+train: images/train
+val: images/val #没写labels的是因为YOLO会自动在同级目录下寻找对应的labels文件夹
+nc: 1 #类别数量
+names: ["mouse"]
+3.训练命令：
+python train.py --img 640 --batch 8 --epochs 50 --data data/mouse.yaml --weights yolov5s.pt --name my_mouse_model #不用detect.py 主要是 train.py 主要是从零开始或基于预训练权重训练新的目标检测模型 而detect.py主要是拿已经训练好的权重
+出现packaging模块缺少的问题
+#手动修复：pip install --ignore - installed packaging
+出现Git相关问题
+#设置环境变量
+set GIT_PYTHON_REFRESH = quiet (临时设置）
+4.查看结果
+yolov5_master>runs>train>my_mouse_model>weight
+#best.pt 指性能最好的模型权重
+#last.pt 最后一个epoch的模型权重
+九,双目检测
+1.训练命令
+python train.py --data coco128.yaml --weights yolov5s.pt --epochs50 --name person_car_model #data表示coco128数据集，有标注好的行人和小汽车 而weights则表示best.pt中存储学到的特征 但是此命令太占内存
+改为:python train.py --img320 --batch4 --epochs30 --data coco128.yaml --weights yolov5s.pt --name person_car_light #轻量版 图片尺寸由默认的640减小到320 批次大小减到4  训练轮数由50减到30 train.py+训练数据 得到定制化权重
+2.验证：
+python detect.py --source data/images --weights runs/train/person_car_light/weights/best.pt --name person_car_validation #测试训练好的模型在实际数据上的表现 用detect.py + 新权重 +测试图片 评估实际效果
+结果：yolov5_master>runs>detect>person_car_validation
+十.通过调超参数提高模型的检测效果
+1.找到超参数文件
+yolov5>hyp.scratch.yaml(hyp.scratch.med.yaml) #中等数据增强，平衡效果和训练稳定性
+第一组：学习率相关
+Ir0:0.01 #初始学习率
+Irf:0.1 #最终学习率
+momentum:0.937 #动量，让优化过程有记忆力，不轻易改变方向，让训练更稳定
+weight_decay:0.0005 #权重衰减，处理模型复杂度，防止过拟合（向前传播过程中（输出=权重*输入+偏置，反向传播过程中，由于链式法则的连乘性（初始梯度连乘权重），大权重易导致梯度爆炸，导致参数更新失调（参数=学习率*梯度）
+第二组: 数据增强（防止过拟合，提高泛化能力，增强鲁棒性，对变化不敏感）
+hsv_h:0.015 #色调变化程度
+hsv_s:0.7 #饱和度变化
+hsv_v:0.4 #亮度变化
+fliplr:0.5 #左右翻转概率
+mosaic:1.0 #马赛克增强概率
+第三组:损失函数权重（关注数据分布，让模型更关注稀有数据）
+box:0.05 #边界框损失权重
+cls:0.3 #分类权重
+obj:0.7 #目标性损失权重
+1.创建超参数文件的备份文件改名 first_tune
+2.调参,打开data>hyps>first_tune开始修改
+Ir0:0.001
+hsv_h:0.05
+fliplr:0.8
+3.保存
+4.用新参数训练
+运行python train.py --img 64 --batch 8 --epochs 10 --data data/coco128.yaml --cfg models/yolov5s.yaml --weights yolov5s.pt --hyp data/hyps/hyp.my__first_tune.yaml --name my_first_tune #cfg为模型结构配置文件，hyp为超参数配置文件
+补充：
+报错 (未下载依赖) 去anaconda中 yolov5>D:>cd D....>conda install numpy torch opencv matplotlib pandas #opencv 指计算机视觉 matplotlib 指数据可见 pandas 数据分析
+（无git) 最后补上 --no-git
+依旧报错(未设置环境变量）先输入 set GIT_PYTHON_REFRESH = quiet 然后再输入不加 --no-git的那行代码
+可以正常运行，其中map@0.5指平均精度值属于 0.001-0.007
+5.为客观观察建立一组基线训练（正常水平）
+python train.py --img 64 --epochs 10 --data data/coco128.yaml --weights yolov5s.pt --hyp data/hyps/hyp.scratch-med.yaml --name baseline #平均精度值仍旧为0.001-0.007之间
+6.自己改参数:复制文件到data/hyps中>修改参数>运行>对比
+不能一昧的把初始学习率往高了调(震荡剧烈，最终map可能崩溃),主要调lr0,hsv_h,和fliplr
+10.在 D:\Users\yolov5-master\runs\train 中找到result.png
+其中，红线train/loss 训练损失 蓝线val/loss验证损失 二者差距不大都往下走 但绿线 metrics/map_0.5 向上走
+如果验证损失远高于训练损失，即模型在训练集上表现太好，但在新数据上表现差，这就是过拟合
+十一.神经网络的搭建
+1,理解最基本的张量操作
+import torch #导入pytorch库，让我们可以使用pytorch的功能
+x=torch.tensor([1.0,2.0]),requires_grad=True) #创建张量 关键参数requires_grad=True意思是需要梯度，告诉pytorch跟踪这个张量的所有操作，因为我后面要计算它的梯度，如果没有这个参数,pytorch不会计算历史，也就无法计算梯度
+y=x**2 #执行计算，此时pytorch在后台自动记录这个计算操作并构建计算图(计算的步骤画成一张图)，同时记录这个操作的反向传播函数（这里做了平方，等会反向传播时用输入值*2来计算梯度）
+y.sum().backward() #y.sum y=[1.0,4.0] y.sum()=1.0+4.0=5.0,为什么要用sum，因为pytorch的backward()默认只能对标量（单个数字）调用。通过sum() 把y变成标量。backward() 从张量（5.0）开始，沿着计算图反向传播，计算每个梯度的变量的梯度(计算的是y.sum()对x的梯度，应用链式法则 梯度就是导数
+print(x.grad) #输出梯度值[2.0,4.0]
+十二.MNIST手写识别学习过程
+1.#理解神经网络的基本结构
+import  torch.nn as nn #引入神经网络模块，并将nn起为别名
+#学习这些核心层
+class SimpleNN(nn.Module): #定义一个类（面向对象编程），simpleNN指我们神经网络的名称，nn.Model继承自pytorch的model类，这样我们的网络就拥有了所有神经网络的功能
+    def _init_(self): #def定义函数/方法，_init_为python中的特殊方法，在创建对象时自动调用，self指向对象本身的引用
+        super(),_init_() #super()调用父类(nn.model)的方法,这行代码确保我们的神经网络初始化，重要且不能省略
+        self.fc1=nn.Linear(784,128) #全连接层(线性层),784:输入特征数(MNIST图片是28*28=784像素),128:输出特征数(隐藏层有128个神经元),数学运算:y=xW的转置+b(矩阵乘法加偏置)
+        self.fc2=nn.Linear(128,10) #输出10个数字类别,128:输入特征数(来自上一层的输出),10:输入特征数(对应数字0-9，10个数字类别)
+        self.relu=nn.ReLU() #激活函数(负数为0，正数不变),f(x)=max(0,x),给网络引入非线性，让网络可以学习复杂模式
+    def forward(self,x): #forward定义数据如何通过网络,,self:对象本身引用,x:输入数据（通常是批量的图片张量）
+        x=self.relu(self.fc1(x)) #输入*784维-fc1线性变换-ReLU激活
+        x=self.fc2(x) #fc2线性变换-输出
+        return x
+2.#学习数据加载和处理
+from torchvision import datasets,transforms #从torchvision库中导入两个模块：datasets(包含常用数据集) transforms(包含数据预处理和转换的工具)
+from torch.utils.data import DataLoader #从pytorch的数据工具中导入DataLoader类，用于批量加载数据和管理数据集
+#MNIST数据预处理
+transform=transforms.Compose([ #transforms.Compose():将多个数据转换操作组合在一起
+    transforms.ToTensor(), #将图像从PIL或numpy数组转换为pytorch张量，并将像素值从[0,255]缩放到[0,1]
+    transforms.Normalize((0.1307,),(0.3081,)) #transforms.Normalize对数据进行标准化，0.1307是MNIST数据集的均值，0.3081是MNIST数据集的标准差
+]) #标准化数据计算法则为（原始数据-均值）/标准差
+#加载数据
+train_dataset=datasets.MNIST("./data",train=True,download=True,transform=transform) #创建MNIST训练数据集:"./data"数据保存的目录路径,
+#train=True加载训练集(False则加载测试集),download=True如果数据不存在,自动下载,transform=transform应用上面定义的数据预处理流程
+train_loader=DataLoader(train_dataset,batch_size=64,shuffle=True) #创建数据加载器，train_dataset:要加载的数据集，batch_size=64:每批加载64张图片
+#shuffle=True:每个epoch开始时打乱顺序{防止模型记忆数据顺序）                              
+3.#掌握训练循环
+import torch.optim as optim #导入优化器模块，torch.optim包含各种算法(Adam,SGD等）
+model=SimpleNN() #创建我们之前定义的神经网络，现在模型有了随机初始化的权重（先猜测一个数）
+criterion=nn.CrossEntropyLoss() #定义损失函数,CrossEntropyloss()为交叉熵损失函数,专门用于分类问题,比如识别0-9的数字，衡量模型预测与真实标签差距
+optimizer=optim.Adam(model.parameters(),
+                     lr=0.001) #定义优化器（学习率✖梯度）,Adam为一种很常用的优化算法，有自适应功能(比SGD更智能),model.parameters():获取模型中所有需要训练的参数（权重和偏置），输出=激活函数（输入*权重＋偏置）权重是特征的重要性，偏置指天生的倾向,Ir为学习率，控制每次参数更新步长
+for epoch in range(5): #完整遍历一次整个训练数据集 训练5个epoch(可以调整)
+    for batch_idx,(data,target) in enumerate(train_loader):#batch_idx:批次的索引,data:一批图片数据,target:对应的真实标签（数字0-9）train_Loader:数据加载器，每次提供一批数据
+        data=data.view(-1,28*28) #展平图片，view(-1,28*28):改变数据形状，从[batch_size,1,28,28]变为[batch_size,784],-1表示自动计算该维度大小
+        optimizer,zero_grad() #梯度清零，清空上一轮计算的梯度，防止梯度累积，确保每一轮都是新的计算
+        output=model(data) #前向传播 通过网络得到预测结果，output形状:[batch_size,10](10个数字的得分）
+        loss=criterion(output,target) #计算损失，比较预测结果output和真实标签target,计算当前批次的损失值（一个标量）
+        loss.backward() #反向传播，计算损失对每个参数的梯度，pytorch的autograd系统自动完成
+        optimizer.step() #更新参数,根据计算出的梯度更新模型参数，使用Adam算法调整权重和偏置
+        if batch_idx%100==0: #打印进度，每100个batch打印一次损失，监控训练进度，确保损失在下降
+            print(f"Epoch:{epoch},Batch:{batch_idx},Loss:{loss.item():.6f}")
+
+        
+
+
+
+
+
+
+
+
+
+
+
+
+
